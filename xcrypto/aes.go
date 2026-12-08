@@ -71,7 +71,7 @@ func EncryptGCM(plaintext, key []byte, opts ...CryptoOption) (ciphertext []byte,
 	if err != nil {
 		return
 	}
-	block, err := aes.NewCipher([]byte(key))
+	block, err := aes.NewCipher(key)
 	if err != nil {
 		return
 	}
@@ -132,13 +132,12 @@ type DecryptFunc func(ciphertext, key []byte, opts ...CryptoOption) (plaintext [
 // DecryptToStruct 将结构体中的加密字段转换为明文
 func DecryptToStruct(x any, key []byte, decryptFunc DecryptFunc, inDecoder CryptoOption) error {
 	xv := reflect.ValueOf(x)
-	if xv.Kind() != reflect.Ptr {
+	if xv.Kind() != reflect.Pointer {
 		return errors.New("not a pointer")
 	}
 	ve := xv.Elem()
 	if ve.Kind() == reflect.Struct {
-		for i := 0; i < ve.NumField(); i++ {
-			fv := ve.Field(i)
+		for _, fv := range ve.Fields() {
 			switch fv.Kind() {
 			case reflect.String:
 				plaintext, err := decryptFunc([]byte(fv.String()), key, inDecoder)
@@ -146,7 +145,7 @@ func DecryptToStruct(x any, key []byte, decryptFunc DecryptFunc, inDecoder Crypt
 					return err
 				}
 				fv.SetString(string(plaintext))
-			case reflect.Ptr:
+			case reflect.Pointer:
 				if fv.IsNil() {
 					continue
 				}
