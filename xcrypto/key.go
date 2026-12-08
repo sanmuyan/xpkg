@@ -51,15 +51,29 @@ func GenMasterKey(password, salt []byte, opts ...KeyOption) []byte {
 	return GenDeriveKey(password, salt, opts...)
 }
 
-// GenPasswordKDFHash 生成密码 KDF 哈希
+// GenPasswordKDFHash 生成密码派生哈希
 func GenPasswordKDFHash(password, salt []byte) []byte {
 	masterKey := GenMasterKey(password, salt)
-	// 使用 masterKey 生成 masterKeyHash，这样服务端不用存储 masterKey
-	masterKeyHash := GenMasterKey(masterKey, password)
+	// 使用 masterKey 生成派生哈希，仅需迭代1轮
+	masterKeyHash := GenMasterKey(masterKey, password, WithKeyIterations(1))
 	return masterKeyHash
 }
 
-// ComparePasswordKDFHash 对比密码 KDF 哈希
-func ComparePasswordKDFHash(a, b []byte) bool {
+// ComparePasswordHash 对比密码哈希
+func ComparePasswordHash(a, b []byte) bool {
+	if len(a) != DefaultKeyLen || len(b) != DefaultKeyLen {
+		return false
+	}
 	return hmac.Equal(a, b)
+}
+
+// GenPasswordHKDFHash 生成密码扩展哈希
+func GenPasswordHKDFHash(password, salt []byte, info string) ([]byte, error) {
+	masterKey := GenMasterKey(password, salt)
+	// 使用 masterKey 生成专用的扩展哈希
+	masterKeyHash, err := GenExtendKey(masterKey, nil, []byte(info))
+	if err != nil {
+		return nil, err
+	}
+	return masterKeyHash, nil
 }

@@ -2,24 +2,41 @@ package xcrypto
 
 import "testing"
 
-func TestComparePasswordKDFHash(t *testing.T) {
+func TestComparePasswordHash(t *testing.T) {
 	password := "my-password"
 	password2 := "new-password"
-	salt := GenSalt()
-	masterKey := GenPasswordKDFHash([]byte(password), salt)
-	expandMasterKeyHash := GenPasswordKDFHash(masterKey, []byte(password))
+	salt := []byte("xxx@gmail.com")
 
-	masterKey2 := GenPasswordKDFHash([]byte(password), salt)
-	expandMasterKeyHash2 := GenPasswordKDFHash(masterKey2, []byte(password))
-	if !ComparePasswordKDFHash(expandMasterKeyHash, expandMasterKeyHash2) {
+	kdfHash := GenPasswordKDFHash([]byte(password), salt)
+	kdfHash2 := GenPasswordKDFHash([]byte(password), salt)
+	if !ComparePasswordHash(kdfHash, kdfHash2) {
 		t.Fatalf("not expected")
 	}
 
-	masterKey3 := GenPasswordKDFHash([]byte(password2), salt)
-	expandMasterKeyHash3 := GenPasswordKDFHash(masterKey3, []byte(password2))
-	if ComparePasswordKDFHash(expandMasterKeyHash, expandMasterKeyHash3) {
+	kdfHash3 := GenPasswordKDFHash([]byte(password2), salt)
+	if ComparePasswordHash(kdfHash, kdfHash3) {
 		t.Fatalf("not expected")
 	}
+
+	hkdfHash, err := GenPasswordHKDFHash([]byte(password), salt, "test")
+	if err != nil {
+		t.Fatalf("GenPasswordHKDFHash error: %v", err)
+	}
+	hkdfHash2, err := GenPasswordHKDFHash([]byte(password), salt, "test")
+	if err != nil {
+		t.Fatalf("GenPasswordHKDFHash error: %v", err)
+	}
+	if !ComparePasswordHash(hkdfHash, hkdfHash2) {
+		t.Fatalf("not expected")
+	}
+	hkdfHash3, err := GenPasswordHKDFHash([]byte(password2), salt, "test")
+	if err != nil {
+		t.Fatalf("GenPasswordHKDFHash error: %v", err)
+	}
+	if ComparePasswordHash(hkdfHash, hkdfHash3) {
+		t.Fatalf("not expected")
+	}
+
 }
 
 func TestGenDeriveKey(t *testing.T) {

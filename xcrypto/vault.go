@@ -2,6 +2,7 @@ package xcrypto
 
 import (
 	"encoding/base64"
+	"errors"
 )
 
 // 密码库加密逻辑
@@ -23,6 +24,9 @@ func genVaultKEK(masterKey, salt []byte) ([]byte, error) {
 
 // CreateVault 创建 Vault
 func CreateVault(masterKey, plaintext []byte) (vault *Vault, err error) {
+	if len(plaintext) == 0 {
+		return nil, errors.New("vault plaintext is empty")
+	}
 	salt := GenSalt()
 	kek, err := genVaultKEK(masterKey, salt)
 	if err != nil {
@@ -94,15 +98,21 @@ func UpdateVaultKEK(v *Vault, oldMasterKey, newMasterKey []byte, isUpdateDEK boo
 	if err != nil {
 		return
 	}
+	var newEncData []byte
 	if isUpdateDEK {
 		data, err := base64.StdEncoding.DecodeString(v.Data)
+		if err != nil {
+			return err
+		}
 		plaintext, err := DecryptGCM(data, dek)
 		if err != nil {
 			return err
 		}
 		dek = GenDEK()
-		newEncData, _ := EncryptGCM(plaintext, dek)
-		v.Data = base64.StdEncoding.EncodeToString(newEncData)
+		newEncData, err = EncryptGCM(plaintext, dek)
+		if err != nil {
+			return err
+		}
 	}
 	newKEK, err := genVaultKEK(newMasterKey, salt)
 	if err != nil {
@@ -113,6 +123,8 @@ func UpdateVaultKEK(v *Vault, oldMasterKey, newMasterKey []byte, isUpdateDEK boo
 		return err
 	}
 	v.EncDEK = base64.StdEncoding.EncodeToString(newEncDEK)
-
+	if len(newEncData) > 0 {
+		v.Data = base64.StdEncoding.EncodeToString(newEncData)
+	}
 	return nil
 }

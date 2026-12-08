@@ -21,6 +21,9 @@ func ValidAesKey(key []byte) error {
 
 // EncryptCFB CFB 加密
 func EncryptCFB(plaintext, key []byte, opts ...CryptoOption) (ciphertext []byte, err error) {
+	if len(plaintext) == 0 {
+		return nil, errors.New("plaintext is empty")
+	}
 	err = ValidAesKey(key)
 	if err != nil {
 		return
@@ -55,6 +58,9 @@ func DecryptCFB(ciphertext, key []byte, opts ...CryptoOption) (plaintext []byte,
 		return
 	}
 	plaintext = append(plaintext, ciphertext...)
+	if len(plaintext) <= aes.BlockSize {
+		return nil, errors.New("ciphertext too short")
+	}
 	iv := plaintext[:aes.BlockSize]
 	plaintext = plaintext[aes.BlockSize:]
 	stream := cipher.NewCFBDecrypter(block, iv)
@@ -65,7 +71,7 @@ func DecryptCFB(ciphertext, key []byte, opts ...CryptoOption) (plaintext []byte,
 // EncryptGCM GCM 加密
 func EncryptGCM(plaintext, key []byte, opts ...CryptoOption) (ciphertext []byte, err error) {
 	if len(plaintext) == 0 {
-		return nil, nil
+		return nil, errors.New("plaintext is empty")
 	}
 	err = ValidAesKey(key)
 	if err != nil {
@@ -140,6 +146,9 @@ func DecryptToStruct(x any, key []byte, decryptFunc DecryptFunc, inDecoder Crypt
 		for _, fv := range ve.Fields() {
 			switch fv.Kind() {
 			case reflect.String:
+				if !fv.CanSet() {
+					return errors.New("elem can not set")
+				}
 				plaintext, err := decryptFunc([]byte(fv.String()), key, inDecoder)
 				if err != nil {
 					return err
@@ -151,12 +160,18 @@ func DecryptToStruct(x any, key []byte, decryptFunc DecryptFunc, inDecoder Crypt
 				}
 				switch fv.Elem().Kind() {
 				case reflect.String:
+					if !fv.CanSet() {
+						return errors.New("elem can not set")
+					}
 					plaintext, err := decryptFunc([]byte(fv.Elem().String()), key, inDecoder)
 					if err != nil {
 						return err
 					}
 					fv.Set(reflect.ValueOf(new(string(plaintext))))
 				case reflect.Struct:
+					if !fv.CanInterface() {
+						return errors.New("elem can not interface")
+					}
 					if err := DecryptToStruct(fv.Interface(), key, decryptFunc, inDecoder); err != nil {
 						return err
 					}
